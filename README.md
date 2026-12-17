@@ -27,6 +27,7 @@ pipelines:
     connectors:
       - id: example
         plugin: "sqs"
+        type: source
         settings:
           # The amazon access key id
           # Type: string
@@ -127,6 +128,7 @@ pipelines:
     connectors:
       - id: example
         plugin: "sqs"
+        type: destination
         settings:
           # The amazon access key id
           # Type: string
@@ -148,7 +150,7 @@ pipelines:
           # The sqs queue name
           # Type: string
           # Required: no
-          aws.queue: "{{ index .Metadata "opencdc.collection" }}"
+          aws.queue: "{{ index .Metadata \"opencdc.collection\" }}"
           # The URL for AWS (internal use only).
           # Type: string
           # Required: no
