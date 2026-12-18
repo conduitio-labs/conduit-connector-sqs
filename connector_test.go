@@ -236,3 +236,13 @@ func TestMulticollection_QueueNameAsTemplate(t *testing.T) {
 		testCase.eval(ctx, is)
 	}
 }
+
+// TestSpec_SourceBatchingIsOff: the spec compiled into the binary says what the
+// source does: no batching (sdk.batch.size 0, sdk.batch.delay 0).
+func TestSpec_SourceBatchingIsOff(t *testing.T) {
+	is := is.New(t)
+
+	params := Connector.NewSpecification().SourceParams
+	is.Equal(params["sdk.batch.size"].Default, "0")
+	is.Equal(params["sdk.batch.delay"].Default, "0s")
+}
