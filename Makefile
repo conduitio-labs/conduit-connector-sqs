@@ -17,6 +17,9 @@ test-integration: up
 generate:
 	go generate ./...
 	conn-sdk-cli readmegen -w
+	# The binary compiles in spec/connector.yaml (spec/spec.go embeds it, and go:embed cannot
+	# reach the root file), so it is a copy of the generated root spec, never edited by hand.
+	cp connector.yaml spec/connector.yaml
 
 .PHONY: lint
 lint:

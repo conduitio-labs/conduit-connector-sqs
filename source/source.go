@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
@@ -53,6 +54,14 @@ func newSource() *Source {
 	return &Source{
 		config: Config{
 			DefaultSourceMiddleware: sdk.DefaultSourceMiddleware{
+				// Batching is off by default (as in every release so far): the
+				// SDK's read-ahead calls Read after Teardown (SDK issue 449) and
+				// the SQS visibility timeout would run while a batch waits. A
+				// pipeline can turn it on with the sdk.batch.* settings.
+				SourceWithBatch: sdk.SourceWithBatch{
+					BatchSize:  lang.Ptr(0),
+					BatchDelay: lang.Ptr(time.Duration(0)),
+				},
 				SourceWithSchemaExtraction: sdk.SourceWithSchemaExtraction{
 					PayloadEnabled: lang.Ptr(false),
 					KeyEnabled:     lang.Ptr(false),
