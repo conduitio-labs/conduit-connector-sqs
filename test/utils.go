@@ -29,6 +29,14 @@ import (
 	"github.com/rs/zerolog"
 )
 
+// The credentials, region and URL of the local SQS emulator the tests use.
+const (
+	mockAccessKeyID     = "accessskeymock"
+	mockSecretAccessKey = "accessssecretmock"
+	mockRegion          = "us-east-1"
+	mockURL             = "http://localhost:4566"
+)
+
 func TestContext(t *testing.T) context.Context {
 	logger := zerolog.New(zerolog.NewTestWriter(t))
 	return logger.WithContext(context.Background())
@@ -40,10 +48,10 @@ func NewSQSClient(ctx context.Context, is *is.I) (*sqs.Client, func()) {
 	httpClient := &http.Client{}
 
 	client, err := common.NewSQSClient(ctx, httpClient, common.Config{
-		AWSAccessKeyID:     "accessskeymock",
-		AWSSecretAccessKey: "accessssecretmock",
-		AWSRegion:          "us-east-1",
-		AWSURL:             "http://localhost:4566",
+		AWSAccessKeyID:     mockAccessKeyID,
+		AWSSecretAccessKey: mockSecretAccessKey,
+		AWSRegion:          mockRegion,
+		AWSURL:             mockURL,
 	})
 	is.NoErr(err)
 
@@ -115,10 +123,10 @@ func CreateTestFifoQueue(ctx context.Context, t *testing.T, is *is.I, client *sq
 
 func SourceConfig(queueName string) config.Config {
 	return config.Config{
-		"aws.accessKeyId":       "accessskeymock",
-		"aws.secretAccessKey":   "accessssecretmock",
-		"aws.region":            "us-east-1",
-		"aws.url":               "http://localhost:4566",
+		"aws.accessKeyId":       mockAccessKeyID,
+		"aws.secretAccessKey":   mockSecretAccessKey,
+		"aws.region":            mockRegion,
+		"aws.url":               mockURL,
 		"aws.queue":             queueName,
 		"aws.visibilityTimeout": "1",
 		"aws.waitTimeSeconds":   "0",
@@ -127,10 +135,10 @@ func SourceConfig(queueName string) config.Config {
 
 func DestinationConfig(queueName string) config.Config {
 	return config.Config{
-		"aws.accessKeyId":     "accessskeymock",
-		"aws.secretAccessKey": "accessssecretmock",
-		"aws.region":          "us-east-1",
-		"aws.url":             "http://localhost:4566",
+		"aws.accessKeyId":     mockAccessKeyID,
+		"aws.secretAccessKey": mockSecretAccessKey,
+		"aws.region":          mockRegion,
+		"aws.url":             mockURL,
 		"aws.queue":           queueName,
 	}
 }
