@@ -165,9 +165,10 @@ one of these error codes (each message names the metadata key and a fix):
 | `sqs.too_many_message_attributes`   | the record needs more than 10 attributes, the SQS maximum; `sqs.dataType.*` keys do not count |
 
 The 10 attribute limit counts every metadata key that is sent, including the
-`opencdc.*` keys the connector adds (such as `opencdc.readAt`). A message with
-10 attributes of its own therefore cannot be forwarded as is: remove a key with
-a processor such as `field.exclude`.
+keys Conduit adds. Inside Conduit, `opencdc.readAt` and
+`conduit.source.connector.id` are also sent, so at most 8 of a message's own
+attributes forward unchanged. A message with more than 8 attributes of its own
+cannot be forwarded as is: drop keys with the `field.exclude` processor.
 
 The source reports a message SQS returns without a MessageId, ReceiptHandle or
 Body as `sqs.malformed_message`; the message is not deleted.
