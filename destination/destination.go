@@ -91,6 +91,15 @@ func (d *Destination) Write(ctx context.Context, records []opencdc.Record) (int,
 		return 0, fmt.Errorf("failed to create batches: %w", err)
 	}
 
+	// Invariant 3: validate every record before the first send, so a record that
+	// cannot be represented fails the whole call with nothing written and nothing
+	// acked, instead of failing after earlier batches were sent.
+	for _, rec := range records {
+		if _, err := recordAttributes(rec); err != nil {
+			return 0, err
+		}
+	}
+
 	return d.writeBatches(ctx, batches)
 }
 
@@ -253,12 +262,9 @@ func (d *Destination) writeBatches(ctx context.Context, batches []messageBatch) 
 			for _, record := range recordsChunk {
 				messageBody := string(record.Bytes())
 
-				messageAttributes := map[string]types.MessageAttributeValue{}
-				for key, value := range record.Metadata {
-					messageAttributes[key] = types.MessageAttributeValue{
-						DataType:    aws.String("String"),
-						StringValue: aws.String(value),
-					}
+				messageAttributes, err := recordAttributes(record)
+				if err != nil {
+					return 0, err
 				}
 
 				// sqs has restrictions on what kind of characters are allowed as a batch record id.

@@ -17,6 +17,7 @@ package testutils
 import (
 	"context"
 	"net/http"
+	"os"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -34,8 +35,17 @@ const (
 	mockAccessKeyID     = "accessskeymock"
 	mockSecretAccessKey = "accessssecretmock"
 	mockRegion          = "us-east-1"
-	mockURL             = "http://localhost:4566"
+	mockURLDefault      = "http://localhost:4566"
 )
+
+// mockURL is the emulator endpoint. SQS_TEST_URL overrides it so the suite can
+// run against an emulator on another port; CI uses the default.
+var mockURL = func() string {
+	if u := os.Getenv("SQS_TEST_URL"); u != "" {
+		return u
+	}
+	return mockURLDefault
+}()
 
 func TestContext(t *testing.T) context.Context {
 	logger := zerolog.New(zerolog.NewTestWriter(t))

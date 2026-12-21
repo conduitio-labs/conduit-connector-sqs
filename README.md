@@ -137,9 +137,40 @@ pipelines:
 ## Destination
 
 The destination connector batches incoming records and pushes them to the Amazon
-SQS Queue. Any fields defined in the metadata of the record will be passed as
-Message Attributes, and the json encoding of the record will be passed as the
-Message Body.
+SQS Queue. The json encoding of the record is passed as the Message Body, and
+the metadata of the record is passed as Message Attributes.
+
+### Message attributes
+
+This is the inverse of the source mapping above, so an SQS to SQS pipeline
+delivers every attribute with its original name, DataType and value:
+
+- A metadata key `<name>` with a companion key `sqs.dataType.<name>` is written
+  as the attribute `<name>` with that DataType. `String`, `Number` and their
+  `.<label>` forms carry the value as is. `Binary` and `Binary.<label>` carry
+  the standard base64 (RFC 4648, with padding) of the bytes, which the
+  destination decodes into the attribute's binary value.
+- `sqs.dataType.*` keys are never sent as attributes.
+- Every other metadata key, including records from sources other than SQS, is a
+  `String` attribute, as it always was.
+
+A record the destination cannot write without losing or changing data fails the
+`Write` call before anything is sent, with nothing written or acknowledged, and
+one of these error codes (each message names the metadata key and a fix):
+
+| Error code                          | Cause                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `sqs.invalid_binary_attribute`      | the metadata value of a `Binary` attribute is not valid base64                            |
+| `sqs.invalid_data_type`             | a `sqs.dataType.<name>` value is not `String`, `Number` or `Binary` (with an optional `.<label>`), or `<name>` is not in the metadata |
+| `sqs.too_many_message_attributes`   | the record needs more than 10 attributes, the SQS maximum; `sqs.dataType.*` keys do not count |
+
+The 10 attribute limit counts every metadata key that is sent, including the
+`opencdc.*` keys the connector adds (such as `opencdc.readAt`). A message with
+10 attributes of its own therefore cannot be forwarded as is: remove a key with
+a processor such as `field.exclude`.
+
+The source reports a message SQS returns without a MessageId, ReceiptHandle or
+Body as `sqs.malformed_message`; the message is not deleted.
 
 ### Configuration
 
