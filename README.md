@@ -16,6 +16,29 @@ Attributes are passed as record metadata. After the record has been
 acknowledged, the source connector deletes the message from the Amazon SQS
 Queue.
 
+### Message attributes
+
+Each SQS message attribute becomes one metadata entry under the attribute's
+name:
+
+| SQS DataType                    | Metadata value                    | Extra metadata key           |
+| ------------------------------- | --------------------------------- | ---------------------------- |
+| `String`                        | the string value (unchanged)      | none                         |
+| `String.<label>`                | the string value                  | `sqs.dataType.<name>`        |
+| `Number`, `Number.<label>`      | the number as a string            | `sqs.dataType.<name>`        |
+| `Binary`, `Binary.<label>`      | standard base64 of the bytes      | `sqs.dataType.<name>`        |
+
+`sqs.dataType.<name>` holds the full DataType (for example `Binary.png`), so a
+base64 value can be told from a text value. A plain `String` attribute produces
+exactly the single entry it always did.
+
+An attribute the connector cannot represent without loss (an unknown DataType,
+a missing value, list values, or a name starting with `sqs.dataType.`) makes
+the read fail with error code `sqs.unsupported_message_attribute`, naming the
+attribute and the SQS message id. The message is not acknowledged or deleted:
+SQS redelivers it after the visibility timeout, so the pipeline stops on it
+until the producer is fixed or the message is deleted from the queue.
+
 ### Configuration
 
 <!-- readmegen:source.parameters.yaml -->
