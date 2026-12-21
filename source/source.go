@@ -160,9 +160,19 @@ func (s *Source) Read(ctx context.Context) (rec opencdc.Record, err error) {
 		return rec, err
 	}
 
-	mt := opencdc.Metadata{}
-	for key, value := range message.MessageAttributes {
-		mt[key] = *value.StringValue
+	// A conversion error is returned before any record exists, so the message
+	// is never acked or deleted and SQS redelivers it after the visibility
+	// timeout (invariant 3: never drop a message without delivering it).
+	if message.MessageId == nil || message.ReceiptHandle == nil || message.Body == nil {
+		return rec, fmt.Errorf(
+			"%s: sqs returned a message without MessageId, ReceiptHandle or Body; "+
+				"fix: retry the read, and if it persists check the queue and any proxy between Conduit and SQS; "+
+				"the message was not deleted", ErrCodeMalformedMessage,
+		)
+	}
+	mt, err := attributesToMetadata(*message.MessageId, message.MessageAttributes)
+	if err != nil {
+		return rec, err
 	}
 
 	position := common.Position{

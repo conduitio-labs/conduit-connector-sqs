@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
+	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
 	"github.com/conduitio-labs/conduit-connector-sqs/common"
 	"github.com/conduitio-labs/conduit-connector-sqs/spec"
 	testutils "github.com/conduitio-labs/conduit-connector-sqs/test"
@@ -178,4 +179,52 @@ func TestMultipleMessageFetch(t *testing.T) {
 		totalMessages/maxNumberOfMessages,
 		receiveMessageCalls,
 	) // expected receive calls != actual receive calls made
+}
+
+// TestSource_MessageAttributeTypes sends every attribute DataType SQS accepts
+// (checked against a real SQS-compatible server, not only the fake) and checks
+// the record metadata.
+func TestSource_MessageAttributeTypes(t *testing.T) {
+	is := is.New(t)
+	ctx := testutils.TestContext(t)
+
+	testClient, cleanTestClient := testutils.NewSQSClient(ctx, is)
+	defer cleanTestClient()
+	testQueue := testutils.CreateTestQueue(ctx, t, is, testClient)
+	source, cleanSource := testutils.StartSource(ctx, is, NewSource(), testQueue.Name)
+	defer cleanSource()
+
+	str := func(s string) *string { return &s }
+	_, err := testClient.SendMessage(ctx, &sqs.SendMessageInput{
+		QueueUrl:    testQueue.URL,
+		MessageBody: str("body"),
+		MessageAttributes: map[string]types.MessageAttributeValue{
+			"s":   {DataType: str("String"), StringValue: str("text")},
+			"sl":  {DataType: str("String.json"), StringValue: str(`{"a":1}`)},
+			"n":   {DataType: str("Number"), StringValue: str("42")},
+			"nl":  {DataType: str("Number.int"), StringValue: str("7")},
+			"b":   {DataType: str("Binary"), BinaryValue: []byte{0, 1, 2, 0xff}},
+			"bl":  {DataType: str("Binary.png"), BinaryValue: []byte("png")},
+			"b-2": {DataType: str("Binary"), BinaryValue: []byte("x")},
+		},
+	})
+	is.NoErr(err)
+
+	rec, err := source.Read(ctx)
+	is.NoErr(err)
+	is.Equal(rec.Metadata["s"], "text")
+	is.Equal(rec.Metadata["sl"], `{"a":1}`)
+	is.Equal(rec.Metadata["n"], "42")
+	is.Equal(rec.Metadata["nl"], "7")
+	is.Equal(rec.Metadata["b"], "AAEC/w==")
+	is.Equal(rec.Metadata["bl"], "cG5n")
+	is.Equal(rec.Metadata["b-2"], "eA==")
+	is.Equal(rec.Metadata["sqs.dataType.n"], "Number")
+	is.Equal(rec.Metadata["sqs.dataType.sl"], "String.json")
+	is.Equal(rec.Metadata["sqs.dataType.nl"], "Number.int")
+	is.Equal(rec.Metadata["sqs.dataType.b"], "Binary")
+	is.Equal(rec.Metadata["sqs.dataType.bl"], "Binary.png")
+	_, hasType := rec.Metadata["sqs.dataType.s"]
+	is.True(!hasType) // plain String keeps its pre-existing single-key shape
+	is.NoErr(source.Ack(ctx, rec.Position))
 }

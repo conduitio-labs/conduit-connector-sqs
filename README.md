@@ -16,6 +16,29 @@ Attributes are passed as record metadata. After the record has been
 acknowledged, the source connector deletes the message from the Amazon SQS
 Queue.
 
+### Message attributes
+
+Each SQS message attribute becomes one metadata entry under the attribute's
+name:
+
+| SQS DataType                    | Metadata value                    | Extra metadata key           |
+| ------------------------------- | --------------------------------- | ---------------------------- |
+| `String`                        | the string value (unchanged)      | none                         |
+| `String.<label>`                | the string value                  | `sqs.dataType.<name>`        |
+| `Number`, `Number.<label>`      | the number as a string            | `sqs.dataType.<name>`        |
+| `Binary`, `Binary.<label>`      | standard base64 of the bytes      | `sqs.dataType.<name>`        |
+
+`sqs.dataType.<name>` holds the full DataType (for example `Binary.png`), so a
+base64 value can be told from a text value. A plain `String` attribute produces
+exactly the single entry it always did.
+
+An attribute the connector cannot represent without loss (an unknown DataType,
+a missing value, list values, or a name starting with `sqs.dataType.`) makes
+the read fail with error code `sqs.unsupported_message_attribute`, naming the
+attribute and the SQS message id. The message is not acknowledged or deleted:
+SQS redelivers it after the visibility timeout, so the pipeline stops on it
+until the producer is fixed or the message is deleted from the queue.
+
 ### Configuration
 
 <!-- readmegen:source.parameters.yaml -->
@@ -114,9 +137,41 @@ pipelines:
 ## Destination
 
 The destination connector batches incoming records and pushes them to the Amazon
-SQS Queue. Any fields defined in the metadata of the record will be passed as
-Message Attributes, and the json encoding of the record will be passed as the
-Message Body.
+SQS Queue. The json encoding of the record is passed as the Message Body, and
+the metadata of the record is passed as Message Attributes.
+
+### Message attributes
+
+This is the inverse of the source mapping above, so an SQS to SQS pipeline
+delivers every attribute with its original name, DataType and value:
+
+- A metadata key `<name>` with a companion key `sqs.dataType.<name>` is written
+  as the attribute `<name>` with that DataType. `String`, `Number` and their
+  `.<label>` forms carry the value as is. `Binary` and `Binary.<label>` carry
+  the standard base64 (RFC 4648, with padding) of the bytes, which the
+  destination decodes into the attribute's binary value.
+- `sqs.dataType.*` keys are never sent as attributes.
+- Every other metadata key, including records from sources other than SQS, is a
+  `String` attribute, as it always was.
+
+A record the destination cannot write without losing or changing data fails the
+`Write` call before anything is sent, with nothing written or acknowledged, and
+one of these error codes (each message names the metadata key and a fix):
+
+| Error code                          | Cause                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `sqs.invalid_binary_attribute`      | the metadata value of a `Binary` attribute is not valid base64                            |
+| `sqs.invalid_data_type`             | a `sqs.dataType.<name>` value is not `String`, `Number` or `Binary` (with an optional `.<label>`), or `<name>` is not in the metadata |
+| `sqs.too_many_message_attributes`   | the record needs more than 10 attributes, the SQS maximum; `sqs.dataType.*` keys do not count |
+
+The 10 attribute limit counts every metadata key that is sent, including the
+keys Conduit adds. Inside Conduit, `opencdc.readAt` and
+`conduit.source.connector.id` are also sent, so at most 8 of a message's own
+attributes forward unchanged. A message with more than 8 attributes of its own
+cannot be forwarded as is: drop keys with the `field.exclude` processor.
+
+The source reports a message SQS returns without a MessageId, ReceiptHandle or
+Body as `sqs.malformed_message`; the message is not deleted.
 
 ### Configuration
 
