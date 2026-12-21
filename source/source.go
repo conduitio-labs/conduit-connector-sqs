@@ -164,7 +164,11 @@ func (s *Source) Read(ctx context.Context) (rec opencdc.Record, err error) {
 	// is never acked or deleted and SQS redelivers it after the visibility
 	// timeout (invariant 3: never drop a message without delivering it).
 	if message.MessageId == nil || message.ReceiptHandle == nil || message.Body == nil {
-		return rec, fmt.Errorf("sqs returned a message without MessageId, ReceiptHandle or Body")
+		return rec, fmt.Errorf(
+			"%s: sqs returned a message without MessageId, ReceiptHandle or Body; "+
+				"fix: retry the read, and if it persists check the queue and any proxy between Conduit and SQS; "+
+				"the message was not deleted", ErrCodeMalformedMessage,
+		)
 	}
 	mt, err := attributesToMetadata(*message.MessageId, message.MessageAttributes)
 	if err != nil {

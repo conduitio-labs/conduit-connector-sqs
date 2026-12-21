@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
+	"github.com/conduitio-labs/conduit-connector-sqs/common"
 	"github.com/conduitio/conduit-commons/opencdc"
 )
 
@@ -30,9 +31,13 @@ const (
 	// without losing or changing data.
 	ErrCodeUnsupportedMessageAttribute = "sqs.unsupported_message_attribute"
 
+	// ErrCodeMalformedMessage is the stable error code returned by Read when
+	// SQS returns a message without MessageId, ReceiptHandle or Body.
+	ErrCodeMalformedMessage = "sqs.malformed_message"
+
 	// DataTypeKeyPrefix prefixes the metadata key that carries the SQS DataType
 	// of an attribute that is not a plain String: "sqs.dataType.<attribute>".
-	DataTypeKeyPrefix = "sqs.dataType."
+	DataTypeKeyPrefix = common.DataTypeKeyPrefix
 )
 
 // UnsupportedMessageAttributeError is returned by Read for a message attribute

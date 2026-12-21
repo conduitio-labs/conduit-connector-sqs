@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
 	"github.com/conduitio/conduit-commons/opencdc"
 	sdk "github.com/conduitio/conduit-connector-sdk"
@@ -198,4 +199,15 @@ func TestSource_Read_UnsupportedAttribute(t *testing.T) {
 	is.Equal(ue.MessageID, "msg-1")
 	is.Equal(rec.Position, opencdc.Position(nil))
 	is.Equal(fake.deletes.Load(), int32(0))
+}
+
+func TestSource_Read_MalformedMessage(t *testing.T) {
+	is := is.New(t)
+	s := &Source{savedMessages: []types.Message{{Body: aws.String("no id or receipt handle")}}}
+
+	rec, err := s.Read(context.Background())
+	is.True(err != nil)
+	is.True(strings.Contains(err.Error(), ErrCodeMalformedMessage))
+	is.True(strings.Contains(err.Error(), "fix:"))
+	is.Equal(rec.Metadata, nil) // no record exists, so nothing can be acked
 }
